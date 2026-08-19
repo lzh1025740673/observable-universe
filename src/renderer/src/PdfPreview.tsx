@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { AnnotationMode, GlobalWorkerOptions, TextLayer, getDocument, type PDFDocumentProxy } from 'pdfjs-dist'
+import type { PdfAnchor, ReviewAnnotation } from '../../shared/contracts'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import 'pdfjs-dist/web/pdf_viewer.css'
 
@@ -16,7 +17,12 @@ type Props = {
   zoom: number
   fitRequest: number
   onFitZoom: (zoom: number) => void
-  onInverseSearch: (page: number, x: number, y: number, selectedText: string) => Promise<void>
+  onInverseSearch: (page: number, x: number, y: number, selectedText: string) => Promise<unknown>
+  tool: 'navigate' | 'text' | 'region'
+  annotations: ReviewAnnotation[]
+  focusedAnnotationId?: string
+  onAnchorDraft: (anchor: PdfAnchor) => void
+  onSelectAnnotation: (annotation: ReviewAnnotation) => void
 }
 
 type PageMeta = { pageNumber: number; width: number; height: number }
@@ -30,9 +36,13 @@ type PageProps = {
   scrollRoot: HTMLDivElement
   onRendered: (pageNumber: number, zoom: number, renderer: 'poppler' | 'canvas') => void
   onRenderError: (message: string) => void
+  annotations: ReviewAnnotation[]
+  focusedAnnotationId?: string
+  draftAnchor?: PdfAnchor
+  onSelectAnnotation: (annotation: ReviewAnnotation) => void
 }
 
-function HighDpiPage({ paperId, pdfDocument, meta, zoom, scrollRoot, onRendered, onRenderError }: PageProps) {
+function HighDpiPage({ paperId, pdfDocument, meta, zoom, scrollRoot, onRendered, onRenderError, annotations, focusedAnnotationId, draftAnchor, onSelectAnnotation }: PageProps) {
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
@@ -132,11 +142,15 @@ function HighDpiPage({ paperId, pdfDocument, meta, zoom, scrollRoot, onRendered,
     <canvas ref={canvasRef} className="tex-pdf-canvas" />
     <img ref={imageRef} className="tex-pdf-image" alt={`PDF 第 ${meta.pageNumber} 页`} draggable={false} />
     <div ref={textRef} className="textLayer" />
+    <div className="pdf-anchor-layer">
+      {annotations.map((annotation) => <button key={annotation.id} data-annotation-id={annotation.id} className={`pdf-anchor ${annotation.severity} ${annotation.status} ${focusedAnnotationId === annotation.id ? 'focused' : ''}`} title={annotation.title} style={anchorStyle(annotation.anchor, cssScale)} onMouseUp={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onSelectAnnotation(annotation) }}><span>{annotation.status === 'resolved' ? '✓' : annotation.severity === 'error' ? '!' : '●'}</span></button>)}
+      {draftAnchor && <div className="pdf-anchor draft" style={anchorStyle(draftAnchor, cssScale)} />}
+    </div>
     <span className="tex-pdf-page-number">{meta.pageNumber}</span>
   </div>
 }
 
-export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onInverseSearch }: Props) {
+export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onInverseSearch, tool, annotations, focusedAnnotationId, onAnchorDraft, onSelectAnnotation }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const previousZoom = useRef(zoom)
   const autoFitDocument = useRef('')
@@ -144,6 +158,9 @@ export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onIn
   const [pages, setPages] = useState<PageMeta[]>([])
   const [state, setState] = useState<PreviewState>('loading')
   const [detail, setDetail] = useState('正在打开 PDF…')
+  const [draftAnchor, setDraftAnchor] = useState<PdfAnchor>()
+  const dragStart = useRef<{ page: number; x: number; y: number; element: HTMLElement } | undefined>(undefined)
+  const suppressMouseUp = useRef(false)
 
   useEffect(() => {
     if (!dataUrl) return
@@ -211,6 +228,11 @@ export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onIn
   }, [zoom])
 
   useEffect(() => {
+    if (!focusedAnnotationId) return
+    containerRef.current?.querySelector<HTMLElement>(`[data-annotation-id="${CSS.escape(focusedAnnotationId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
+  }, [focusedAnnotationId])
+
+  useEffect(() => {
     if (!pdfDocument || !pages.length) return
     setState((current) => current === 'loading' || current === 'locating' ? current : 'rendering')
     setDetail(`正在按 ${zoom}% 高清重绘可见页面…`)
@@ -228,6 +250,7 @@ export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onIn
   const renderError = useCallback((message: string) => { setState('error'); setDetail(message) }, [])
 
   const locateSelection = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (suppressMouseUp.current) { suppressMouseUp.current = false; return }
     const clickX = event.clientX; const clickY = event.clientY
     setTimeout(() => {
       const selection = window.getSelection()
@@ -245,6 +268,13 @@ export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onIn
       const pageRect = pageElement.getBoundingClientRect()
       const x = Math.max(0, (clientX - pageRect.left) / scale)
       const y = Math.max(0, (clientY - pageRect.top) / scale)
+      if (tool === 'text') {
+        const anchorRect = rect && selectedPage === pageElement ? rect : undefined
+        const anchor: PdfAnchor = anchorRect ? { page, x: Math.max(0, (anchorRect.left - pageRect.left) / scale), y: Math.max(0, (anchorRect.top - pageRect.top) / scale), width: anchorRect.width / scale, height: anchorRect.height / scale, kind: 'text', selectedText }
+          : { page, x, y, width: 8, height: 8, kind: 'point', selectedText: '' }
+        onAnchorDraft(anchor); selection?.removeAllRanges(); setDetail('已创建 PDF 锚点草稿，请填写任务内容'); return
+      }
+      if (tool === 'region') return
       setState('locating'); setDetail(`正在定位第 ${page} 页${selectedText ? '选区' : '点击位置'}…`)
       void onInverseSearch(page, x, y, selectedText)
         .then(() => { setState('ready'); setDetail('已跳转到对应 LaTeX 源码 · 可继续单击或框选') })
@@ -252,13 +282,44 @@ export function PdfPreview({ paperId, dataUrl, zoom, fitRequest, onFitZoom, onIn
     }, 0)
   }
 
+  const regionPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (tool !== 'region' || event.button !== 0) return
+    const pageElement = (event.target as Element).closest<HTMLElement>('.tex-pdf-page')
+    const page = Number(pageElement?.dataset.pageNumber); const scale = Number(pageElement?.dataset.pdfScale)
+    if (!pageElement || !Number.isInteger(page) || !Number.isFinite(scale) || scale <= 0) return
+    const rect = pageElement.getBoundingClientRect()
+    dragStart.current = { page, x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale, element: pageElement }
+    suppressMouseUp.current = true; event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId)
+    setDraftAnchor({ page, x: dragStart.current.x, y: dragStart.current.y, width: 0, height: 0, kind: 'region', selectedText: '' })
+  }
+  const regionPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStart.current; if (!start) return
+    const scale = Number(start.element.dataset.pdfScale); const rect = start.element.getBoundingClientRect()
+    const x = Math.max(0, (event.clientX - rect.left) / scale); const y = Math.max(0, (event.clientY - rect.top) / scale)
+    setDraftAnchor({ page: start.page, x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y), kind: 'region', selectedText: '' })
+  }
+  const regionPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStart.current; if (!start) return
+    const scale = Number(start.element.dataset.pdfScale); const rect = start.element.getBoundingClientRect()
+    const x = Math.max(0, (event.clientX - rect.left) / scale); const y = Math.max(0, (event.clientY - rect.top) / scale)
+    const completed: PdfAnchor = { page: start.page, x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y), kind: 'region', selectedText: '' }
+    event.currentTarget.releasePointerCapture(event.pointerId); dragStart.current = undefined
+    if (completed.width >= 3 && completed.height >= 3) { onAnchorDraft(completed); setDetail('已框选公式或图形区域，请填写任务内容') }
+    setDraftAnchor(undefined)
+  }
+
   return <div className="pdfjs-shell texstudio-pdf-shell">
     <div className={`pdf-selection-status ${state}`}>{detail}</div>
     {state === 'loading' && <div className="pdf-render-overlay"><i /><b>{detail}</b><span>只加载一次，随后按需绘制当前页面</span></div>}
-    <div className="pdfjs-container" ref={containerRef} onMouseUp={locateSelection}>
+    <div className={`pdfjs-container pdf-tool-${tool}`} ref={containerRef} onMouseUp={locateSelection} onPointerDown={regionPointerDown} onPointerMove={regionPointerMove} onPointerUp={regionPointerUp}>
       <div className="tex-pdf-pages">
-        {pdfDocument && containerRef.current && pages.map((meta) => <HighDpiPage key={meta.pageNumber} paperId={paperId} pdfDocument={pdfDocument} meta={meta} zoom={zoom} scrollRoot={containerRef.current!} onRendered={pageRendered} onRenderError={renderError} />)}
+        {pdfDocument && containerRef.current && pages.map((meta) => <HighDpiPage key={meta.pageNumber} paperId={paperId} pdfDocument={pdfDocument} meta={meta} zoom={zoom} scrollRoot={containerRef.current!} onRendered={pageRendered} onRenderError={renderError} annotations={annotations.filter((annotation) => annotation.anchor.page === meta.pageNumber)} focusedAnnotationId={focusedAnnotationId} draftAnchor={draftAnchor?.page === meta.pageNumber ? draftAnchor : undefined} onSelectAnnotation={onSelectAnnotation} />)}
       </div>
     </div>
   </div>
+}
+
+function anchorStyle(anchor: PdfAnchor, scale: number) {
+  const pointSize = anchor.kind === 'point' ? 14 : 0
+  return { left: anchor.x * scale - pointSize / 2, top: anchor.y * scale - pointSize / 2, width: Math.max(pointSize, anchor.width * scale), height: Math.max(pointSize, anchor.height * scale) }
 }

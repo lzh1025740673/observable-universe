@@ -6,6 +6,7 @@ export const IPC = {
   providersList: 'providers:list', providersSave: 'providers:save', providersRemove: 'providers:remove', providersTest: 'providers:test', providersSend: 'providers:send',
   codexStatus: 'codex:status', codexLogin: 'codex:login', codexLogout: 'codex:logout', codexModels: 'codex:models', codexSend: 'codex:send', codexInterrupt: 'codex:interrupt',
   selectionCreate: 'selection:create', selectionContext: 'selection:context',
+  annotationsList: 'annotations:list', annotationsCreate: 'annotations:create', annotationsUpdate: 'annotations:update', annotationsRemove: 'annotations:remove',
   researchSkills: 'research:skills', researchGlobalSync: 'research:global-sync', researchGlobalGet: 'research:global-get',
   researchContextBuild: 'research:context-build', researchPromptPreview: 'research:prompt-preview',
   researchConversationList: 'research:conversation-list', researchConversationCreate: 'research:conversation-create', researchMessageAdd: 'research:message-add',

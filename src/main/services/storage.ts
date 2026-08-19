@@ -21,6 +21,7 @@ import {
   type RevisionChange,
   type ResearchConversation,
   type ResearchMessage,
+  type ReviewAnnotation,
   type SourceSelection,
   type WorkspaceVersion,
   type WorkspaceVersionDiff
@@ -47,6 +48,14 @@ CREATE TABLE IF NOT EXISTS selections (
   selected_text TEXT NOT NULL, content_hash TEXT NOT NULL, snapshot_path TEXT NOT NULL, created_at TEXT NOT NULL,
   FOREIGN KEY(paper_id) REFERENCES papers(id)
 );
+CREATE TABLE IF NOT EXISTS review_annotations (
+  id TEXT PRIMARY KEY, paper_id TEXT NOT NULL, anchor_json TEXT NOT NULL,
+  source_file TEXT, source_line INTEGER, source_column INTEGER,
+  title TEXT NOT NULL, body TEXT NOT NULL, severity TEXT NOT NULL, status TEXT NOT NULL,
+  workspace_revision INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  FOREIGN KEY(paper_id) REFERENCES papers(id)
+);
+CREATE INDEX IF NOT EXISTS idx_review_annotations_paper ON review_annotations(paper_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS patches (
   id TEXT PRIMARY KEY, paper_id TEXT NOT NULL, source_file TEXT NOT NULL, selection_id TEXT NOT NULL,
   base_hash TEXT NOT NULL, before_text TEXT NOT NULL, after_text TEXT NOT NULL, unified_diff TEXT NOT NULL,
@@ -296,7 +305,7 @@ export class PaperStore {
     this.getPaper(id)
     this.database().run('DELETE FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE paper_ids_json LIKE ?)', [`%${id}%`])
     this.database().run('DELETE FROM research_messages WHERE conversation_id IN (SELECT id FROM research_conversations WHERE paper_id=?)', [id]); this.database().run('DELETE FROM research_conversations WHERE paper_id=?', [id]); this.database().run('DELETE FROM global_paper_states WHERE paper_id=?', [id])
-    this.database().run('DELETE FROM mcp_audit WHERE task_id IN (SELECT id FROM pending_tasks WHERE paper_id=?)', [id]); this.database().run('DELETE FROM analysis_results WHERE task_id IN (SELECT id FROM pending_tasks WHERE paper_id=?)', [id]); this.database().run('DELETE FROM candidate_edits WHERE paper_id=?', [id]); this.database().run('DELETE FROM pending_tasks WHERE paper_id=?', [id]); this.database().run('DELETE FROM workspace_versions WHERE paper_id=?', [id]); this.database().run('DELETE FROM revision_changes WHERE paper_id=?', [id]); this.database().run('DELETE FROM workspace_files WHERE paper_id=?', [id]); this.database().run('DELETE FROM workspace_state WHERE paper_id=?', [id]); this.database().run('DELETE FROM patches WHERE paper_id=?', [id]); this.database().run('DELETE FROM selections WHERE paper_id=?', [id]); this.database().run('DELETE FROM snapshots WHERE paper_id=?', [id]); this.database().run('DELETE FROM papers WHERE id=?', [id])
+    this.database().run('DELETE FROM mcp_audit WHERE task_id IN (SELECT id FROM pending_tasks WHERE paper_id=?)', [id]); this.database().run('DELETE FROM analysis_results WHERE task_id IN (SELECT id FROM pending_tasks WHERE paper_id=?)', [id]); this.database().run('DELETE FROM candidate_edits WHERE paper_id=?', [id]); this.database().run('DELETE FROM pending_tasks WHERE paper_id=?', [id]); this.database().run('DELETE FROM review_annotations WHERE paper_id=?', [id]); this.database().run('DELETE FROM workspace_versions WHERE paper_id=?', [id]); this.database().run('DELETE FROM revision_changes WHERE paper_id=?', [id]); this.database().run('DELETE FROM workspace_files WHERE paper_id=?', [id]); this.database().run('DELETE FROM workspace_state WHERE paper_id=?', [id]); this.database().run('DELETE FROM patches WHERE paper_id=?', [id]); this.database().run('DELETE FROM selections WHERE paper_id=?', [id]); this.database().run('DELETE FROM snapshots WHERE paper_id=?', [id]); this.database().run('DELETE FROM papers WHERE id=?', [id])
     await this.persist(); await fs.rm(path.join(this.papersRoot, id), { recursive: true, force: true }); return true
   }
 
@@ -477,6 +486,50 @@ export class PaperStore {
       startLine: Number(row.start_line), endLine: Number(row.end_line), startColumn: Number(row.start_column), endColumn: Number(row.end_column),
       selectedText: String(row.selected_text), contentHash: String(row.content_hash), createdAt: String(row.created_at),
       stale: current.hash !== String(row.paper_version_id) || current.workspaceRevision !== Number(row.workspace_revision), snapshotPath: String(row.snapshot_path), fullSnapshot
+    }
+  }
+
+  listReviewAnnotations(paperId: string): ReviewAnnotation[] {
+    this.getPaper(paperId)
+    return this.rows('SELECT * FROM review_annotations WHERE paper_id=? ORDER BY created_at DESC', [paperId]).map((row) => this.rowToReviewAnnotation(row))
+  }
+
+  async createReviewAnnotation(input: Omit<ReviewAnnotation, 'id' | 'createdAt' | 'updatedAt'>): Promise<ReviewAnnotation> {
+    this.getPaper(input.paperId)
+    const id = randomUUID(); const stamp = now()
+    this.database().run(`INSERT INTO review_annotations(id,paper_id,anchor_json,source_file,source_line,source_column,title,body,severity,status,workspace_revision,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, [id, input.paperId, JSON.stringify(input.anchor), input.sourceFile ?? null, input.sourceLine ?? null, input.sourceColumn ?? null, input.title, input.body, input.severity, input.status, input.workspaceRevision, stamp, stamp])
+    await this.persist()
+    return this.getReviewAnnotation(id)
+  }
+
+  getReviewAnnotation(id: string): ReviewAnnotation {
+    const row = this.one('SELECT * FROM review_annotations WHERE id=?', [id])
+    if (!row) throw new Error('PDF annotation not found')
+    return this.rowToReviewAnnotation(row)
+  }
+
+  async updateReviewAnnotation(id: string, input: Partial<Pick<ReviewAnnotation, 'title' | 'body' | 'severity' | 'status'>>): Promise<ReviewAnnotation> {
+    this.getReviewAnnotation(id)
+    this.database().run('UPDATE review_annotations SET title=COALESCE(?,title),body=COALESCE(?,body),severity=COALESCE(?,severity),status=COALESCE(?,status),updated_at=? WHERE id=?', [input.title ?? null, input.body ?? null, input.severity ?? null, input.status ?? null, now(), id])
+    await this.persist()
+    return this.getReviewAnnotation(id)
+  }
+
+  async removeReviewAnnotation(id: string): Promise<boolean> {
+    const exists = Boolean(this.one('SELECT id FROM review_annotations WHERE id=?', [id]))
+    this.database().run('DELETE FROM review_annotations WHERE id=?', [id])
+    await this.persist()
+    return exists
+  }
+
+  private rowToReviewAnnotation(row: Row): ReviewAnnotation {
+    return {
+      id: String(row.id), paperId: String(row.paper_id), anchor: JSON.parse(String(row.anchor_json)) as ReviewAnnotation['anchor'],
+      sourceFile: row.source_file ? String(row.source_file) : undefined, sourceLine: row.source_line ? Number(row.source_line) : undefined,
+      sourceColumn: row.source_column === null || row.source_column === undefined ? undefined : Number(row.source_column),
+      title: String(row.title), body: String(row.body), severity: row.severity as ReviewAnnotation['severity'], status: row.status as ReviewAnnotation['status'],
+      workspaceRevision: Number(row.workspace_revision), createdAt: String(row.created_at), updatedAt: String(row.updated_at)
     }
   }
 

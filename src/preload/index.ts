@@ -38,6 +38,12 @@ const api: PaperProofAPI = {
     interrupt: () => ipcRenderer.invoke(IPC.codexInterrupt)
   },
   selections: { create: (input) => ipcRenderer.invoke(IPC.selectionCreate, input), context: (selectionId) => ipcRenderer.invoke(IPC.selectionContext, { selectionId }) },
+  annotations: {
+    list: (paperId) => ipcRenderer.invoke(IPC.annotationsList, { paperId }),
+    create: (input) => ipcRenderer.invoke(IPC.annotationsCreate, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.annotationsUpdate, { id, ...input }),
+    remove: (id) => ipcRenderer.invoke(IPC.annotationsRemove, { id })
+  },
   research: {
     listSkills: () => ipcRenderer.invoke(IPC.researchSkills),
     synchronizeGlobalState: (paperId) => ipcRenderer.invoke(IPC.researchGlobalSync, { paperId }),

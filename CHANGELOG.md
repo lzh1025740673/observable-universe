@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-08-19
+
+- Added a structured compile diagnostics center with clickable errors, warnings, citations, references, bibliography messages, layout overflow notices, raw logs, duration, and reason-aware cancellation.
+- Added 45-second idle and 180-second hard build timeouts while preserving the last successful PDF.
+- Added persistent PDF anchored review tasks for text, point, formula, and figure regions.
+- Added task severity and workflow states (`open`, `in_progress`, `resolved`, and `dismissed`), revision drift warnings, source jumps, and local SQLite persistence.
+- Added compiler parser, annotation persistence, and Electron task-card end-to-end coverage.
+
 ## 0.1.0 - 2026-08-19
 
 - Local-first four-pane LaTeX/PDF workspace for Windows.

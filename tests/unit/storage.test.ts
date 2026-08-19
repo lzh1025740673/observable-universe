@@ -73,4 +73,17 @@ describe('SQLite local persistence', () => {
     expect((await store.readFile(keptPaper.id, 'keep.tex')).content).toContain('documentclass')
     store.close()
   })
+
+  it('persists PDF anchored review tasks and their workflow status', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'paperproof-annotations-')); roots.push(root)
+    const first = new PaperStore(root); await first.init(); const paper = await first.createExample()
+    const created = await first.createReviewAnnotation({ paperId: paper.id, anchor: { page: 2, x: 20, y: 40, width: 160, height: 22, kind: 'text', selectedText: 'proof step' }, sourceFile: 'main.tex', sourceLine: 31, sourceColumn: 2, title: 'Check proof step', body: 'Confirm the inequality.', severity: 'warning', status: 'open', workspaceRevision: 1 })
+    expect(first.listReviewAnnotations(paper.id)[0]).toMatchObject({ id: created.id, sourceLine: 31, status: 'open' })
+    await first.updateReviewAnnotation(created.id, { status: 'resolved', severity: 'info' }); first.close()
+    const second = new PaperStore(root); await second.init()
+    expect(second.listReviewAnnotations(paper.id)[0]).toMatchObject({ id: created.id, status: 'resolved', severity: 'info', anchor: { page: 2, selectedText: 'proof step' } })
+    expect(await second.removeReviewAnnotation(created.id)).toBe(true)
+    expect(second.listReviewAnnotations(paper.id)).toEqual([])
+    second.close()
+  })
 })

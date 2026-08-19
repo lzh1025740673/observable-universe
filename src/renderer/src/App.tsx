@@ -4,8 +4,8 @@ import { diffLines } from 'diff'
 import type { editor } from 'monaco-editor'
 import { PdfPreview } from './PdfPreview'
 import type {
-  AppSettings, ArxivPaperMetadata, CodexAccountStatus, CodexModel, CompileResult, McpConnectionStatus, McpTaskSnapshot,
-  MathSkillMetadata, Paper, PaperFile, ProviderConfig, SourceSelection, TaskMode, WorkspaceVersion, WorkspaceVersionDiff
+  AppSettings, ArxivPaperMetadata, CodexAccountStatus, CodexModel, CompileDiagnostic, CompileResult, McpConnectionStatus, McpTaskSnapshot,
+  MathSkillMetadata, Paper, PaperFile, PdfAnchor, ProviderConfig, ReviewAnnotation, SourceSelection, TaskMode, WorkspaceVersion, WorkspaceVersionDiff
 } from '../../shared/contracts'
 
 type View = 'workspace' | 'arxiv' | 'settings'
@@ -37,6 +37,11 @@ export default function App() {
   const [pdf, setPdf] = useState('')
   const [pdfZoom, setPdfZoom] = useState(100)
   const [pdfFitRequest, setPdfFitRequest] = useState(0)
+  const [pdfTool, setPdfTool] = useState<'navigate' | 'text' | 'region'>('navigate')
+  const [annotations, setAnnotations] = useState<ReviewAnnotation[]>([])
+  const [annotationPanelOpen, setAnnotationPanelOpen] = useState(false)
+  const [focusedAnnotationId, setFocusedAnnotationId] = useState<string>()
+  const [annotationDraft, setAnnotationDraft] = useState<{ anchor: PdfAnchor; sourceFile?: string; sourceLine?: number; sourceColumn?: number; title: string; body: string; severity: ReviewAnnotation['severity'] }>()
   const [busy, setBusy] = useState('')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [fullPanel, setFullPanel] = useState<number>()
@@ -120,6 +125,8 @@ export default function App() {
       if (snapshot) { setTaskSnapshot(snapshot); setSelection(snapshot.selection); if (snapshot.candidate) { setCandidateText(snapshot.candidate.replacementText); setUpperTab('candidate'); loadedCandidateId.current = snapshot.candidate.id } else setUpperTab('original') }
     }).catch(() => undefined)
     void window.paperProof.history.list(activePaperId).then(setVersions).catch(() => setVersions([]))
+    void window.paperProof.annotations.list(activePaperId).then(setAnnotations).catch(() => setAnnotations([]))
+    setAnnotationDraft(undefined); setFocusedAnnotationId(undefined); setPdfTool('navigate')
   }, [activePaperId, papers])
 
   useEffect(() => {
@@ -154,15 +161,22 @@ export default function App() {
   }, [content, dirty, persistSource])
 
   const loadPdf = async (paperId: string) => { const result = await window.paperProof.papers.pdf(paperId); setPdf(result.base64 ? `data:application/pdf;base64,${result.base64}` : '') }
+  const jumpToSource = useCallback(async (sourceFile: string, line: number, column?: number) => {
+    pendingPdfJump.current = { sourceFile, line, column }
+    if (activeFile === sourceFile) {
+      editorRef.current?.setPosition({ lineNumber: line, column: Math.max(1, column ?? 1) })
+      editorRef.current?.revealLineInCenter(line)
+      editorRef.current?.focus()
+      pendingPdfJump.current = undefined
+    } else setActiveFile(sourceFile)
+  }, [activeFile])
   const inverseSearchPdf = async (page: number, x: number, y: number, selectedText: string) => {
     if (!activePaperId) return
     try {
       const location = await window.paperProof.papers.inverseSearch(activePaperId, page, x, y)
-      pendingPdfJump.current = location
-      if (activeFile === location.sourceFile) {
-        editorRef.current?.setPosition({ lineNumber: location.line, column: Math.max(1, (location.column ?? 0) + 1) }); editorRef.current?.revealLineInCenter(location.line); editorRef.current?.focus(); pendingPdfJump.current = undefined
-      } else setActiveFile(location.sourceFile)
+      await jumpToSource(location.sourceFile, location.line, Math.max(1, (location.column ?? 0) + 1))
       toast(selectedText ? `已从 PDF 定位到 ${location.sourceFile}:${location.line} · “${selectedText.slice(0, 28)}${selectedText.length > 28 ? '…' : ''}”` : `已从 PDF 点击定位到 ${location.sourceFile}:${location.line}`, 'ok')
+      return location
     } catch (error) { toast(String(error).replace(/^Error:\s*/, ''), 'error'); throw error }
   }
   const runCompile = async () => {
@@ -171,8 +185,42 @@ export default function App() {
     try {
       const result = await window.paperProof.compile.run(activePaperId); setCompile(result)
       if (result.pdfAvailable) await loadPdf(activePaperId)
-      toast(result.status === 'success' ? 'PDF 编译成功' : result.status === 'unavailable' ? result.log : '编译失败，已保留上次成功的 PDF', result.status === 'success' ? 'ok' : 'error')
+      const message = result.status === 'success' ? `PDF 编译成功 · ${result.summary.warnings} 个警告`
+        : result.status === 'timed_out' ? '编译长时间无响应，已自动停止；请查看诊断中心'
+          : result.status === 'cancelled' ? '编译已取消'
+            : result.status === 'unavailable' ? result.log : '编译失败，已保留上次成功的 PDF'
+      toast(message, result.status === 'success' ? 'ok' : result.status === 'cancelled' ? 'info' : 'error')
     } finally { setBusy('') }
+  }
+  const cancelCompile = async () => {
+    if (!activePaperId) return
+    const result = await window.paperProof.compile.cancel(activePaperId)
+    toast(result.cancelled ? '正在终止完整 LaTeX 进程树…' : '当前没有运行中的编译', result.cancelled ? 'info' : 'error')
+  }
+  const draftPdfAnnotation = async (anchor: PdfAnchor) => {
+    if (!activePaperId) return
+    let source: { sourceFile: string; line: number; column?: number } | undefined
+    try { source = await window.paperProof.papers.inverseSearch(activePaperId, anchor.page, anchor.x + anchor.width / 2, anchor.y + anchor.height / 2) } catch { /* PDF-only annotations are valid. */ }
+    const title = anchor.selectedText ? anchor.selectedText.replace(/\s+/g, ' ').slice(0, 72) : anchor.kind === 'region' ? `检查第 ${anchor.page} 页区域` : `第 ${anchor.page} 页标记`
+    setAnnotationDraft({ anchor, sourceFile: source?.sourceFile, sourceLine: source?.line, sourceColumn: source?.column, title, body: '', severity: 'warning' })
+    setAnnotationPanelOpen(true)
+  }
+  const savePdfAnnotation = async () => {
+    if (!activePaperId || !annotationDraft?.title.trim()) return
+    const created = await window.paperProof.annotations.create({ paperId: activePaperId, anchor: annotationDraft.anchor, sourceFile: annotationDraft.sourceFile, sourceLine: annotationDraft.sourceLine, sourceColumn: annotationDraft.sourceColumn, title: annotationDraft.title.trim(), body: annotationDraft.body.trim(), severity: annotationDraft.severity, status: 'open', workspaceRevision })
+    setAnnotations((items) => [created, ...items]); setFocusedAnnotationId(created.id); setAnnotationDraft(undefined); setPdfTool('navigate')
+    toast(`PDF 任务已创建${created.sourceFile ? ` · ${created.sourceFile}:${created.sourceLine}` : ' · 仅绑定 PDF'}`, 'ok')
+  }
+  const updatePdfAnnotation = async (id: string, input: Partial<Pick<ReviewAnnotation, 'status' | 'severity' | 'title' | 'body'>>) => {
+    const updated = await window.paperProof.annotations.update(id, input)
+    setAnnotations((items) => items.map((item) => item.id === id ? updated : item))
+  }
+  const removePdfAnnotation = async (id: string) => {
+    await window.paperProof.annotations.remove(id); setAnnotations((items) => items.filter((item) => item.id !== id)); if (focusedAnnotationId === id) setFocusedAnnotationId(undefined)
+  }
+  const selectPdfAnnotation = (annotation: ReviewAnnotation) => {
+    setFocusedAnnotationId(annotation.id)
+    if (annotation.sourceFile && annotation.sourceLine) void jumpToSource(annotation.sourceFile, annotation.sourceLine, annotation.sourceColumn ? annotation.sourceColumn + 1 : 1)
   }
 
   const captureSelection = useCallback(async (draft: SelectionDraft, editorContent: string) => {
@@ -429,7 +477,7 @@ export default function App() {
         <span className={`status-pill ${mcpStatus.running ? 'ok' : ''}`}>● MCP {mcpStatus.running ? '本地运行' : '未运行'}</span>
         <span className="revision-pill">r{workspaceRevision}</span>
         <button disabled={busy === 'import'} onClick={importPaper}>{busy === 'import' ? '导入中…' : '＋ 导入论文'}</button>
-        <button className="primary" disabled={!activePaper?.mainFile || busy === 'compile'} onClick={runCompile}>{busy === 'compile' ? '编译中…' : '▶ 编译 PDF'}</button>
+        <button className={busy === 'compile' ? 'compile-cancel' : 'primary'} disabled={!activePaper?.mainFile} onClick={busy === 'compile' ? cancelCompile : runCompile}>{busy === 'compile' ? '■ 取消编译' : '▶ 编译 PDF'}</button>
         <button className={`layout-lock ${layoutLocked ? 'locked' : ''}`} aria-label={layoutLocked ? '解锁窗口布局' : '锁定窗口布局'} onClick={() => { setLayoutLocked(!layoutLocked); toast(layoutLocked ? '布局已解锁，可以拖动分隔条' : '窗口比例已锁定', layoutLocked ? 'info' : 'ok') }}>{layoutLocked ? '🔒 布局' : '🔓 布局'}</button>
         <details className="window-menu"><summary>▦ 窗口</summary><div className="window-menu-popover">{PANEL_LABELS.map((label, index) => <label key={label}><input type="checkbox" checked={!hiddenPanels.has(index)} onChange={(event) => setPanelVisible(index, event.target.checked)} />{label}</label>)}<div className="window-menu-actions"><button onClick={() => setHiddenPanels(new Set([0, 3]))}>仅代码 + PDF</button><button onClick={() => setHiddenPanels(new Set())}>全部显示</button></div></div></details>
         <button title="设置" onClick={() => setView('settings')}>⚙</button>
@@ -439,9 +487,18 @@ export default function App() {
     {view === 'workspace' && <main className={`workspace-grid ${fullPanel !== undefined ? 'has-fullscreen' : ''}`} style={{ gridTemplateColumns: gridColumns }}>
       <section className={`panel library ${panelClass(0)}`}><PanelHead title="论文资料库" controls={controls(0)} /><div className="library-search">⌕ 搜索本地论文…</div><div className="paper-list">{papers.map((paper) => <button key={paper.id} className={`paper-card ${paper.id === activePaperId ? 'active' : ''}`} onClick={() => setActivePaperId(paper.id)} onContextMenu={(event) => { event.preventDefault(); setActivePaperId(paper.id); setPaperMenu({ paperId: paper.id, x: event.clientX, y: event.clientY }) }}><span className="tex-icon">TEX</span><span><b>{paper.displayName}</b><small>{paper.arxivId ? `arXiv:${paper.arxivId}` : '本地工作副本'}</small></span></button>)}</div><div className="subhead"><span>文件</span><div><button onClick={() => void renamePaper()}>重命名</button><button className="danger-link" disabled={!activePaper || busy === 'delete-paper'} onClick={() => void deletePaper()}>{busy === 'delete-paper' ? '删除中…' : '删除'}</button></div></div><FileTree files={files} active={activeFile} onOpen={setActiveFile} /><Outline content={content} onLine={(line) => editorRef.current?.revealLineInCenter(line)} /></section>
       {visiblePanels.includes(0) && visiblePanels.includes(1) && <div className={`resizer ${layoutLocked ? 'locked' : ''}`} onPointerDown={(event) => resizeColumns(0, 1, event)} />}
-      <section className={`panel editor-panel ${panelClass(1)}`}><PanelHead title={<span className="breadcrumbs"><span>{activePaper?.displayName || '未选择论文'}</span><em>/</em><b>{activeFile || '—'}</b></span>} controls={controls(1)} /><div className="editor-toolbar"><button onClick={() => editorRef.current?.getAction('actions.find')?.run()}>⌕ 搜索</button><button onClick={() => editorRef.current?.getAction('editor.action.startFindReplaceAction')?.run()}>替换</button><span className={`save-state ${saveState}`}>{saveState === 'saved' ? `✓ 已保存 · r${workspaceRevision}` : saveState === 'saving' ? '保存中…' : '● 未保存'}</span><span className="spacer" /><div className="editor-font-controls"><button aria-label="缩小 LaTeX 文字" onClick={() => setLatexFontSize((value) => clamp(value - 1, 11, 28))}>A−</button><span>{latexFontSize}px</span><button aria-label="放大 LaTeX 文字" onClick={() => setLatexFontSize((value) => clamp(value + 1, 11, 28))}>A＋</button></div><span className="selection-hint">框选文字后自动进入右上窗口</span></div><div className="editor-wrap"><Editor language="latex" theme={settings.theme === 'dark' ? 'vs-dark' : 'light'} value={content} onChange={(value) => setContent(value || '')} onMount={onEditorMount} options={{ automaticLayout: true, fontSize: latexFontSize, lineHeight: Math.round(latexFontSize * 1.55), minimap: { enabled: true }, wordWrap: 'on', padding: { top: 12 }, smoothScrolling: true }} /></div><div className="editor-status"><span>UTF-8</span><span>LaTeX</span><span>Ctrl+S 保存 · Ctrl+Enter 编译</span></div>{compile && <CompileDrawer result={compile} />}</section>
+      <section className={`panel editor-panel ${panelClass(1)}`}><PanelHead title={<span className="breadcrumbs"><span>{activePaper?.displayName || '未选择论文'}</span><em>/</em><b>{activeFile || '—'}</b></span>} controls={controls(1)} /><div className="editor-toolbar"><button onClick={() => editorRef.current?.getAction('actions.find')?.run()}>⌕ 搜索</button><button onClick={() => editorRef.current?.getAction('editor.action.startFindReplaceAction')?.run()}>替换</button><span className={`save-state ${saveState}`}>{saveState === 'saved' ? `✓ 已保存 · r${workspaceRevision}` : saveState === 'saving' ? '保存中…' : '● 未保存'}</span><span className="spacer" /><div className="editor-font-controls"><button aria-label="缩小 LaTeX 文字" onClick={() => setLatexFontSize((value) => clamp(value - 1, 11, 28))}>A−</button><span>{latexFontSize}px</span><button aria-label="放大 LaTeX 文字" onClick={() => setLatexFontSize((value) => clamp(value + 1, 11, 28))}>A＋</button></div><span className="selection-hint">框选文字后自动进入右上窗口</span></div><div className="editor-wrap"><Editor language="latex" theme={settings.theme === 'dark' ? 'vs-dark' : 'light'} value={content} onChange={(value) => setContent(value || '')} onMount={onEditorMount} options={{ automaticLayout: true, fontSize: latexFontSize, lineHeight: Math.round(latexFontSize * 1.55), minimap: { enabled: true }, wordWrap: 'on', padding: { top: 12 }, smoothScrolling: true }} /></div><div className="editor-status"><span>UTF-8</span><span>LaTeX</span><span>Ctrl+S 保存 · Ctrl+Enter 编译</span></div>{compile && <CompileDrawer result={compile} onNavigate={jumpToSource} />}</section>
       {visiblePanels.includes(1) && visiblePanels.includes(2) && <div className={`resizer ${layoutLocked ? 'locked' : ''}`} onPointerDown={(event) => resizeColumns(1, 2, event)} />}
-      <section className={`panel preview-panel ${panelClass(2)}`}><PanelHead title="PDF 预览" controls={controls(2)} /><div className="pdf-toolbar"><button onClick={() => setPdfZoom((value) => clamp(value - 10, 25, 180))}>−</button><span>{pdfZoom}%</span><button onClick={() => setPdfZoom((value) => clamp(value + 10, 25, 180))}>＋</button><button className="pdf-fit-button" title="按 PDF 窗口宽度自动缩放，并使用 Poppler/Cairo 高清渲染" onClick={() => setPdfFitRequest((value) => value + 1)}>适合窗口</button><span className="spacer" /><span className="pdf-sync-hint">Poppler/Cairo 高清 · 单击或框选即可定位 LaTeX</span><button onClick={() => activePaperId && void loadPdf(activePaperId)}>↻ 刷新</button></div><div className="pdf-canvas">{pdf && activePaperId ? <PdfPreview paperId={activePaperId} dataUrl={pdf} zoom={pdfZoom} fitRequest={pdfFitRequest} onFitZoom={setPdfZoom} onInverseSearch={inverseSearchPdf} /> : <Empty icon="▱" title="暂无 PDF" text="点击“编译 PDF”生成预览；如果未检测到 LaTeX，请先安装 TeX Live。" />}</div></section>
+      <section className={`panel preview-panel ${panelClass(2)}`}>
+        <PanelHead title="PDF 预览" controls={controls(2)} />
+        <div className="pdf-toolbar">
+          <button onClick={() => setPdfZoom((value) => clamp(value - 10, 25, 180))}>−</button><span>{pdfZoom}%</span><button onClick={() => setPdfZoom((value) => clamp(value + 10, 25, 180))}>＋</button>
+          <button className="pdf-fit-button" title="按 PDF 窗口宽度自动缩放，并使用 Poppler/Cairo 高清渲染" onClick={() => setPdfFitRequest((value) => value + 1)}>适合窗口</button><span className="spacer" />
+          <button className={`pdf-mode-button ${pdfTool === 'navigate' ? 'active' : ''}`} onClick={() => setPdfTool('navigate')}>定位</button><button className={`pdf-mode-button ${pdfTool === 'text' ? 'active' : ''}`} onClick={() => setPdfTool('text')}>文字批注</button><button className={`pdf-mode-button ${pdfTool === 'region' ? 'active' : ''}`} onClick={() => setPdfTool('region')}>区域批注</button>
+          <button className={`pdf-task-button ${annotationPanelOpen ? 'active' : ''}`} onClick={() => setAnnotationPanelOpen((value) => !value)}>任务 {annotations.filter((item) => item.status === 'open' || item.status === 'in_progress').length}</button><button onClick={() => activePaperId && void loadPdf(activePaperId)}>↻ 刷新</button>
+        </div>
+        <div className="pdf-canvas">{pdf && activePaperId ? <PdfPreview paperId={activePaperId} dataUrl={pdf} zoom={pdfZoom} fitRequest={pdfFitRequest} onFitZoom={setPdfZoom} onInverseSearch={inverseSearchPdf} tool={pdfTool} annotations={annotations} focusedAnnotationId={focusedAnnotationId} onAnchorDraft={(anchor) => void draftPdfAnnotation(anchor)} onSelectAnnotation={(annotation) => { setAnnotationPanelOpen(true); selectPdfAnnotation(annotation) }} /> : <Empty icon="▱" title="暂无 PDF" text="点击“编译 PDF”生成预览；如果未检测到 LaTeX，请先安装 TeX Live。" />}{annotationPanelOpen && <PdfReviewPanel annotations={annotations} draft={annotationDraft} workspaceRevision={workspaceRevision} focusedId={focusedAnnotationId} onDraftChange={setAnnotationDraft} onSave={() => void savePdfAnnotation()} onCancelDraft={() => setAnnotationDraft(undefined)} onSelect={selectPdfAnnotation} onUpdate={(id, input) => void updatePdfAnnotation(id, input)} onRemove={(id) => void removePdfAnnotation(id)} onClose={() => setAnnotationPanelOpen(false)} />}</div>
+      </section>
       {visiblePanels.includes(2) && visiblePanels.includes(3) && <div className={`resizer ${layoutLocked ? 'locked' : ''}`} onPointerDown={(event) => resizeColumns(2, 3, event)} />}
       <section className={`panel mcp-panel ${panelClass(3)}`} style={{ '--mcp-font-scale': `${mcpFontScale / 100}` } as React.CSSProperties}>
         <PanelHead title="AI 助手" controls={<><div className="font-controls"><button aria-label="缩小 AI 文字" onClick={() => setMcpFontScale((value) => clamp(value - 10, 90, 180))}>A−</button><span>{mcpFontScale}%</span><button aria-label="放大 AI 文字" onClick={() => setMcpFontScale((value) => clamp(value + 10, 90, 180))}>A＋</button></div>{controls(3)}</>} />
@@ -484,7 +541,61 @@ export default function App() {
 function PanelHead({ title, controls }: { title: React.ReactNode; controls: React.ReactNode }) { return <div className="panel-head"><div>{title}</div>{controls}</div> }
 function Empty({ icon, title, text }: { icon: string; title: string; text: string }) { return <div className="empty"><i>{icon}</i><b>{title}</b><p>{text}</p></div> }
 function DiffFileList({ tone, title, files }: { tone: 'green' | 'red' | 'changed'; title: string; files: string[] }) { return files.length ? <div className={`diff-file-list ${tone}`}><b>{title} · {files.length}</b>{files.map((file) => <code key={file}>{tone === 'green' ? '+' : tone === 'red' ? '−' : '±'} {file}</code>)}</div> : null }
-function CompileDrawer({ result }: { result: CompileResult }) { const [open, setOpen] = useState(result.status !== 'success'); return <div className="compile-drawer"><button className="drawer-head" onClick={() => setOpen(!open)}><span className={result.status}>{result.status === 'success' ? '✓ 编译成功' : result.status === 'failed' ? `× ${result.errors.length} 个错误` : result.status}</span><span>{open ? '⌄' : '⌃'}</span></button>{open && <div className="compile-body">{result.errors.map((error, index) => <div key={index}><b>{error.file || 'LaTeX'}{error.line ? `:${error.line}` : ''}</b><span>{error.message}</span></div>)}{!result.errors.length && <pre>{result.log.slice(-3000)}</pre>}</div>}</div> }
+function CompileDrawer({ result, onNavigate }: { result: CompileResult; onNavigate: (file: string, line: number, column?: number) => Promise<void> }) {
+  const [open, setOpen] = useState(result.status !== 'success' || result.summary.warnings > 0)
+  const [tab, setTab] = useState<'problems' | 'log'>('problems')
+  useEffect(() => { if (result.status !== 'success') setOpen(true) }, [result.finishedAt, result.status])
+  const statusLabel = result.status === 'success' ? '编译完成' : result.status === 'failed' ? '编译失败' : result.status === 'cancelled' ? '已取消' : result.status === 'timed_out' ? '编译超时' : 'LaTeX 不可用'
+  const duration = result.durationMs < 1000 ? `${result.durationMs} ms` : `${(result.durationMs / 1000).toFixed(1)} s`
+  return <div className={`compile-drawer ${open ? 'open' : ''}`}>
+    <button className="drawer-head" onClick={() => setOpen(!open)}>
+      <span className={`compile-status ${result.status}`}>{result.status === 'success' ? '✓' : result.status === 'cancelled' ? '■' : '×'} {statusLabel}</span>
+      <span className="compile-counts"><i className="error">{result.summary.errors} 错误</i><i className="warning">{result.summary.warnings} 警告</i><i className="information">{result.summary.information} 信息</i><em>{duration}</em></span>
+      <span>{open ? '⌄' : '⌃'}</span>
+    </button>
+    {open && <div className="compile-center">
+      <div className="compile-tabs"><button className={tab === 'problems' ? 'active' : ''} onClick={() => setTab('problems')}>问题 ({result.diagnostics.length})</button><button className={tab === 'log' ? 'active' : ''} onClick={() => setTab('log')}>完整日志</button></div>
+      {tab === 'problems' ? <div className="compile-problems">
+        {result.diagnostics.map((diagnostic) => <DiagnosticRow key={diagnostic.id} diagnostic={diagnostic} onNavigate={onNavigate} />)}
+        {!result.diagnostics.length && <div className="compile-empty">没有发现 LaTeX 错误或警告。</div>}
+      </div> : <pre className="compile-log">{result.log || '没有编译日志。'}</pre>}
+    </div>}
+  </div>
+}
+
+function DiagnosticRow({ diagnostic, onNavigate }: { diagnostic: CompileDiagnostic; onNavigate: (file: string, line: number, column?: number) => Promise<void> }) {
+  const navigable = Boolean(diagnostic.file && diagnostic.line)
+  return <button className={`diagnostic-row ${diagnostic.severity}`} disabled={!navigable} onClick={() => diagnostic.file && diagnostic.line && void onNavigate(diagnostic.file, diagnostic.line, diagnostic.column)}>
+    <span className="diagnostic-icon">{diagnostic.severity === 'error' ? '×' : diagnostic.severity === 'warning' ? '!' : 'i'}</span>
+    <span className="diagnostic-copy"><b>{diagnostic.message}</b><small>{diagnostic.file || diagnostic.source}{diagnostic.line ? `:${diagnostic.line}` : ''}{diagnostic.code ? ` · ${diagnostic.code}` : ''}</small></span>
+    {navigable && <span className="diagnostic-jump">跳转 ↗</span>}
+  </button>
+}
+
+type AnnotationDraft = { anchor: PdfAnchor; sourceFile?: string; sourceLine?: number; sourceColumn?: number; title: string; body: string; severity: ReviewAnnotation['severity'] }
+function PdfReviewPanel({ annotations, draft, workspaceRevision, focusedId, onDraftChange, onSave, onCancelDraft, onSelect, onUpdate, onRemove, onClose }: {
+  annotations: ReviewAnnotation[]; draft?: AnnotationDraft; workspaceRevision: number; focusedId?: string
+  onDraftChange: (draft: AnnotationDraft | undefined) => void; onSave: () => void; onCancelDraft: () => void
+  onSelect: (annotation: ReviewAnnotation) => void; onUpdate: (id: string, input: Partial<Pick<ReviewAnnotation, 'status' | 'severity'>>) => void; onRemove: (id: string) => void; onClose: () => void
+}) {
+  return <aside className="pdf-review-panel">
+    <header><span><b>PDF 批注与任务</b><small>{annotations.length} 个锚点 · 本地保存</small></span><button aria-label="关闭批注任务" onClick={onClose}>×</button></header>
+    {draft && <section className="annotation-composer">
+      <div><b>新建任务</b><span>第 {draft.anchor.page} 页 · {draft.anchor.kind === 'text' ? '文字' : draft.anchor.kind === 'region' ? '区域' : '标记'}</span></div>
+      {draft.sourceFile && <small>已关联 {draft.sourceFile}:{draft.sourceLine}</small>}
+      <input aria-label="批注标题" value={draft.title} onChange={(event) => onDraftChange({ ...draft, title: event.target.value })} placeholder="任务标题" />
+      <textarea aria-label="批注内容" value={draft.body} onChange={(event) => onDraftChange({ ...draft, body: event.target.value })} placeholder="说明需要检查或修改的内容…" />
+      <div><select value={draft.severity} onChange={(event) => onDraftChange({ ...draft, severity: event.target.value as ReviewAnnotation['severity'] })}><option value="info">一般</option><option value="warning">重要</option><option value="error">严重</option></select><button onClick={onCancelDraft}>取消</button><button className="primary" disabled={!draft.title.trim()} onClick={onSave}>创建任务</button></div>
+    </section>}
+    <div className="annotation-list">
+      {annotations.map((annotation) => <article key={annotation.id} className={`${annotation.severity} ${focusedId === annotation.id ? 'focused' : ''}`}>
+        <button className="annotation-card-main" onClick={() => onSelect(annotation)}><span><b>{annotation.title}</b><small>第 {annotation.anchor.page} 页{annotation.sourceFile ? ` · ${annotation.sourceFile}:${annotation.sourceLine}` : ' · PDF 锚点'}</small></span><em>{annotation.anchor.selectedText ? `“${annotation.anchor.selectedText.slice(0, 80)}${annotation.anchor.selectedText.length > 80 ? '…' : ''}”` : annotation.body || '点击定位到锚点'}</em>{annotation.workspaceRevision !== workspaceRevision && <i>创建于 r{annotation.workspaceRevision}；当前为 r{workspaceRevision}，源码位置可能已变化</i>}</button>
+        <div className="annotation-card-actions"><select aria-label="任务状态" value={annotation.status} onChange={(event) => onUpdate(annotation.id, { status: event.target.value as ReviewAnnotation['status'] })}><option value="open">待处理</option><option value="in_progress">处理中</option><option value="resolved">已解决</option><option value="dismissed">已忽略</option></select><select aria-label="严重程度" value={annotation.severity} onChange={(event) => onUpdate(annotation.id, { severity: event.target.value as ReviewAnnotation['severity'] })}><option value="info">一般</option><option value="warning">重要</option><option value="error">严重</option></select><button className="danger-link" title="删除任务" onClick={() => { if (window.confirm(`删除任务“${annotation.title}”？`)) onRemove(annotation.id) }}>删除</button></div>
+      </article>)}
+      {!annotations.length && !draft && <div className="annotation-empty"><b>还没有 PDF 任务</b><span>选择“文字批注”后框选文字，或选择“区域批注”框住公式/图形。</span></div>}
+    </div>
+  </aside>
+}
 function FileTree({ files, active, onOpen, depth = 0 }: { files: PaperFile[]; active: string; onOpen: (path: string) => void; depth?: number }) { return <div className={depth ? '' : 'file-tree'}>{files.map((item) => item.kind === 'directory' ? <div key={item.path}><div className="tree-folder" style={{ paddingLeft: 10 + depth * 13 }}>▾ {item.name}</div><FileTree files={item.children || []} active={active} onOpen={onOpen} depth={depth + 1} /></div> : <button key={item.path} className={`tree-node ${active === item.path ? 'active' : ''}`} style={{ paddingLeft: 10 + depth * 13 }} onClick={() => onOpen(item.path)}><span>{item.name.endsWith('.tex') ? 'Tₑ' : '·'}</span>{item.name}</button>)}</div> }
 function Outline({ content, onLine }: { content: string; onLine: (line: number) => void }) { const items = useMemo(() => content.split(/\r?\n/).flatMap((line, index) => { const match = line.match(/\\(section|subsection|begin\{(?:theorem|lemma|definition)\})(?:\[([^\]]+)\])?\{?([^}]*)/); return match ? [{ line: index + 1, type: match[1] || '', label: match[3] || match[2] || match[1] || '' }] : [] }).slice(0, 24), [content]); return <><div className="subhead"><span>结构导航</span></div><div className="outline">{items.map((item) => <button key={`${item.line}-${item.label}`} onClick={() => onLine(item.line)}><span>{item.type.includes('section') ? '§' : '◇'}</span><b>{item.label}</b><small>L{item.line}</small></button>)}</div></> }
 

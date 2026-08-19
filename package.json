@@ -1,6 +1,6 @@
 {
   "name": "observable-universe",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Observable Universe — local-first LaTeX workspace with safe AI collaboration, revisioned candidate edits and arXiv discovery.",
   "main": "./out/main/index.js",
   "author": "Observable Universe contributors",

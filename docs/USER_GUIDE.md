@@ -46,6 +46,8 @@ Select **Compile PDF** in the top bar or press `Ctrl+Enter` in the editor. After
 
 Pages are rendered at 2.5–3 times the physical pixel density. Long documents keep only visible and neighboring pages active; revisiting an older page restores it from the local cache.
 
+The diagnostics drawer opens automatically when a build fails or reports warnings. The **Problems** tab separates errors, warnings, and information; select a diagnostic with a file and line to jump to its source. The **Raw log** tab remains available for uncommon toolchain messages. While a build runs, the top button changes to **Cancel compile**. A build is stopped after 45 seconds without output or after 180 seconds total, and the previous successful PDF remains available.
+
 ## 5. Navigating from PDF to LaTeX
 
 1. Compile the project with Observable Universe so that a `.synctex.gz` file is generated.
@@ -54,7 +56,16 @@ Pages are rendered at 2.5–3 times the physical pixel density. Long documents k
 
 If navigation fails, confirm that the paper is not a PDF-only import, recompile instead of using a stale external PDF, and verify that TeX Live's `synctex` command is available.
 
-## 6. Signing In to Codex
+## 6. Creating PDF Anchored Tasks
+
+1. Select **Text annotation** in the PDF toolbar and select PDF text. For a formula, figure, or arbitrary area, select **Region annotation** and drag a rectangle.
+2. Enter a title and optional explanation, choose the severity, and select **Create task**.
+3. Open **Tasks** in the PDF toolbar to review all cards. Change a card between **Open**, **In progress**, **Resolved**, and **Dismissed**.
+4. Select a card to center its PDF anchor. If SyncTeX resolved a source location, the LaTeX editor also jumps to that line.
+
+Task cards are stored locally. Each card records the workspace revision at creation; a warning appears if later source edits may have made its saved source location stale.
+
+## 7. Signing In to Codex
 
 1. Open Settings from the top-right corner.
 2. Find **Codex · Sign in with ChatGPT**.
@@ -63,7 +74,7 @@ If navigation fails, confirm that the paper is not a PDF-only import, recompile 
 
 The official Codex CLI manages the authentication token; the Observable Universe renderer never reads it. Third-party provider API keys are a separate optional configuration. Enter only the provider-generated key in the key field, never `POST https://...`.
 
-## 7. Asking Codex to Analyze or Edit
+## 8. Asking Codex to Analyze or Edit
 
 1. Select the target paragraph in the LaTeX editor. The selection appears in the AI assistant, but no model is called yet.
 2. Choose a task type such as proof review, LaTeX rewriting, or filling a proof gap.
@@ -76,13 +87,13 @@ The official Codex CLI manages the authentication token; the Observable Universe
 
 The source remains unchanged when a candidate appears. You may edit the candidate before confirmation. If the source changes while the task is running, the old candidate becomes stale and a new task must be created from the new revision.
 
-## 8. Third-party Models and ChatGPT MCP
+## 9. Third-party Models and ChatGPT MCP
 
 Expand **Advanced options and manual collaboration** to configure a third-party provider, generate a complete incremental prompt without sending it automatically, paste a result from an external model, or create a `paperproof.*` MCP task.
 
 Signed-in Codex is the recommended path. ChatGPT MCP is an optional advanced workflow. Remote ChatGPT cannot access `127.0.0.1` directly; read [ChatGPT MCP setup](CHATGPT_MCP_SETUP.md) before configuring it.
 
-## 9. Revision History and Recovery
+## 10. Revision History and Recovery
 
 Every effective source change saves a revision; the latest 20 are retained. Expand **Revision history**, choose an older revision, and select **Preview**:
 
@@ -95,7 +106,7 @@ Every effective source change saves a revision; the latest 20 are retained. Expa
 
 Recovery never moves the revision number backward. The application preserves the current state first and then creates a higher revision, keeping the operation traceable.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 ### Compilation Never Finishes
 

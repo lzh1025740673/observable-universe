@@ -2,7 +2,7 @@
 
 A local-first Windows workspace for LaTeX and PDF research: high-resolution PDF rendering, bidirectional SyncTeX navigation, version recovery, and an AI-assisted workflow in which source files can only be changed after explicit user confirmation.
 
-> `v0.1.0` is an open-source preview focused on Windows 10/11. Bug reports, feature proposals, code, documentation, and long-term co-maintainers are welcome.
+> `v0.2.0` is an open-source preview focused on Windows 10/11. Bug reports, feature proposals, code, documentation, and long-term co-maintainers are welcome.
 
 ![Observable Universe workspace](docs/images/workspace-overview.png)
 
@@ -10,6 +10,8 @@ A local-first Windows workspace for LaTeX and PDF research: high-resolution PDF 
 
 - **High-resolution PDF:** Poppler/Cairo from TeX Live renders pages at 2.5–3 times the physical pixel density. Fit-to-window balances sharpness and reading size.
 - **PDF-to-LaTeX navigation:** Click or select PDF text to jump to the corresponding `.tex` file and source line through SyncTeX.
+- **PDF anchored tasks:** Select PDF text or draw a region around a formula or figure to create a persistent review card with severity, status, source location, and workspace revision.
+- **Compile diagnostics center:** LaTeX errors, warnings, missing citations/references, and layout issues are classified and clickable. Idle and hard timeouts stop stuck builds without discarding the last successful PDF.
 - **Safe AI edits:** Codex, ChatGPT MCP, and third-party providers can only return analysis or staged candidates. Source changes require an explicit **Confirm replacement** action.
 - **Incremental context:** The first task establishes the global paper state; later tasks synchronize only changed files and structure instead of repeatedly reading the full paper.
 - **20 workspace versions:** Content-hash deduplication, deterministic diff preview, and single-file or full-workspace recovery. Recovery itself creates a newer revision.
@@ -18,7 +20,7 @@ A local-first Windows workspace for LaTeX and PDF research: high-resolution PDF 
 
 ## Download and First Run
 
-1. Download `Observable-Universe-Windows-Codex.zip` from the GitHub **Releases** page.
+1. Download `Observable-Universe-Windows-Codex-v0.2.0.zip` from the GitHub **Releases** page.
 2. Verify the SHA-256 checksum shown on the release page, then extract the **entire directory**.
 3. Install [TeX Live](https://tug.org/texlive/) and confirm that `latexmk`, `pdftocairo`, and `synctex` are available on `PATH`.
 4. Double-click `Observable Universe.exe` in Windows File Explorer. Do not open the EXE in a text editor such as VS Code.
@@ -44,6 +46,8 @@ The persistent preview uses one high-resolution mode; users never need to switch
 Reverse navigation requires a matching `.synctex.gz` file. Observable Universe enables SyncTeX in controlled builds. Precise navigation is unavailable for PDF-only imports, projects without LaTeX source, or external PDFs without matching SyncTeX data.
 
 The interaction model is inspired by TeXstudio, but this implementation does not copy, link, or adapt TeXstudio's GPL source code.
+
+Use **Text annotation** to select prose, or **Region annotation** to draw around a formula or figure. Each anchor creates a local task card. When SyncTeX can resolve the anchor, the card also links to the corresponding source line. Cards keep the revision at which they were created and warn when the current workspace has moved on.
 
 ## Version Safety
 

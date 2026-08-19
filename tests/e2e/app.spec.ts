@@ -142,3 +142,26 @@ test('encrypts provider credentials in the main process and never returns the pl
     expect(authorization).toBe('Bearer test-secret-never-return')
   } finally { await app.close(); await new Promise<void>((resolve) => server.close(() => resolve())); await rm(dataRoot, { recursive: true, force: true }) }
 })
+
+test('persists a PDF anchored task card and updates its review status', async () => {
+  const dataRoot = await mkdtemp(path.join(tmpdir(), 'paperproof-pdf-task-e2e-'))
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, PAPERPROOF_DATA_ROOT: dataRoot, NODE_ENV: 'test' } })
+  try {
+    const page = await app.firstWindow(); await page.waitForLoadState('domcontentloaded')
+    const created = await page.evaluate(async () => {
+      const api = (window as unknown as { paperProof: PaperProofAPI }).paperProof
+      const state = await api.app.bootstrap(); const paper = state.papers[0]!; const file = await api.papers.readFile(paper.id, paper.mainFile!)
+      return api.annotations.create({ paperId: paper.id, anchor: { page: 1, x: 80, y: 120, width: 180, height: 24, kind: 'text', selectedText: 'The last inequality' }, sourceFile: paper.mainFile, sourceLine: 38, sourceColumn: 1, title: 'Verify the final inequality', body: 'Check the constant and cite the assumption.', severity: 'warning', status: 'open', workspaceRevision: file.workspaceRevision })
+    })
+    await page.reload(); await page.waitForLoadState('domcontentloaded')
+    await page.getByRole('button', { name: '任务 1' }).click()
+    await expect(page.getByText('Verify the final inequality', { exact: true })).toBeVisible()
+    await expect(page.locator('.annotation-card-main')).toContainText('main.tex:38')
+    await page.getByLabel('任务状态').selectOption('resolved')
+    await expect.poll(() => page.evaluate(async (id) => {
+      const api = (window as unknown as { paperProof: PaperProofAPI }).paperProof
+      const paper = (await api.app.bootstrap()).papers[0]!
+      return (await api.annotations.list(paper.id)).find((item) => item.id === id)?.status
+    }, created.id)).toBe('resolved')
+  } finally { await app.close(); await rm(dataRoot, { recursive: true, force: true }) }
+})

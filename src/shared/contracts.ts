@@ -398,15 +398,52 @@ export const EditPatchSchema = z.object({
 export type EditPatch = z.infer<typeof EditPatchSchema>
 
 export const CompileErrorSchema = z.object({ file: z.string().optional(), line: z.number().int().positive().optional(), message: z.string() })
+export const CompileDiagnosticSchema = z.object({
+  id: z.string().min(1),
+  severity: z.enum(['error', 'warning', 'info']),
+  kind: z.enum(['latex', 'package', 'reference', 'citation', 'layout', 'bibliography', 'system']),
+  file: z.string().optional(),
+  line: z.number().int().positive().optional(),
+  endLine: z.number().int().positive().optional(),
+  column: z.number().int().positive().optional(),
+  message: z.string().min(1),
+  code: z.string().optional(),
+  source: z.string().default('latexmk'),
+  raw: z.string().optional()
+})
+export type CompileDiagnostic = z.infer<typeof CompileDiagnosticSchema>
 export const CompileResultSchema = z.object({
   paperId: Id,
-  status: z.enum(['success', 'failed', 'cancelled', 'unavailable']),
+  status: z.enum(['success', 'failed', 'cancelled', 'timed_out', 'unavailable']),
   startedAt: IsoDate, finishedAt: IsoDate, log: z.string(),
-  errors: z.array(CompileErrorSchema), pdfAvailable: z.boolean()
+  durationMs: z.number().int().nonnegative(),
+  errors: z.array(CompileErrorSchema),
+  diagnostics: z.array(CompileDiagnosticSchema),
+  summary: z.object({ errors: z.number().int().nonnegative(), warnings: z.number().int().nonnegative(), information: z.number().int().nonnegative() }),
+  terminationReason: z.enum(['user', 'idle_timeout', 'hard_timeout', 'process_error']).optional(),
+  pdfAvailable: z.boolean()
 })
 export type CompileResult = z.infer<typeof CompileResultSchema>
 export const PdfSourceLocationSchema = z.object({ sourceFile: z.string().min(1), line: z.number().int().positive(), column: z.number().int().nonnegative().optional() })
 export type PdfSourceLocation = z.infer<typeof PdfSourceLocationSchema>
+
+export const PdfAnchorSchema = z.object({
+  page: z.number().int().positive(),
+  x: z.number().finite().nonnegative(), y: z.number().finite().nonnegative(),
+  width: z.number().finite().nonnegative(), height: z.number().finite().nonnegative(),
+  kind: z.enum(['text', 'region', 'point']),
+  selectedText: z.string().max(100_000).default('')
+})
+export type PdfAnchor = z.infer<typeof PdfAnchorSchema>
+export const ReviewAnnotationSchema = z.object({
+  id: Id, paperId: Id, anchor: PdfAnchorSchema,
+  sourceFile: z.string().optional(), sourceLine: z.number().int().positive().optional(), sourceColumn: z.number().int().nonnegative().optional(),
+  title: z.string().trim().min(1).max(300), body: z.string().max(20_000).default(''),
+  severity: z.enum(['info', 'warning', 'error']).default('info'),
+  status: z.enum(['open', 'in_progress', 'resolved', 'dismissed']).default('open'),
+  workspaceRevision: z.number().int().nonnegative(), createdAt: IsoDate, updatedAt: IsoDate
+})
+export type ReviewAnnotation = z.infer<typeof ReviewAnnotationSchema>
 
 export const ApplyPatchResultSchema = z.object({
   patch: EditPatchSchema,
@@ -519,6 +556,12 @@ export interface PaperProofAPI {
   selections: {
     create(input: Omit<SourceSelection, 'id' | 'paperVersionId' | 'workspaceRevision' | 'contentHash' | 'createdAt' | 'stale'>): Promise<SourceSelection>
     context(selectionId: string): Promise<ContextChunk[]>
+  }
+  annotations: {
+    list(paperId: string): Promise<ReviewAnnotation[]>
+    create(input: Omit<ReviewAnnotation, 'id' | 'createdAt' | 'updatedAt'>): Promise<ReviewAnnotation>
+    update(id: string, input: Partial<Pick<ReviewAnnotation, 'title' | 'body' | 'severity' | 'status'>>): Promise<ReviewAnnotation>
+    remove(id: string): Promise<{ removed: boolean }>
   }
   research: {
     listSkills(): Promise<MathSkillMetadata[]>

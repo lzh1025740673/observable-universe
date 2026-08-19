@@ -8,7 +8,7 @@ import {
   CodexAccountStatusSchema, CodexLoginResultSchema, CodexModelSchema, CodexTurnRequestSchema, CodexTurnResultSchema,
   ArxivSearchResultSchema, CompileResultSchema, ContextChunkSchema, EditPatchSchema, ImportResultSchema,
   GlobalPaperStateSchema, MathSkillMetadataSchema, McpConnectionStatusSchema, McpTaskSnapshotSchema, PaperFileSchema, PaperSchema, PdfSourceLocationSchema,
-  PromptPreviewSchema, ProviderConfigSchema, ProviderTestResultSchema, ResearchContextSchema, ResearchConversationSchema, ResearchMessageSchema, SourceSelectionSchema, TaskModeSchema
+  PromptPreviewSchema, ProviderConfigSchema, ProviderTestResultSchema, ResearchContextSchema, ResearchConversationSchema, ResearchMessageSchema, ReviewAnnotationSchema, SourceSelectionSchema, TaskModeSchema
   , WorkspaceVersionDiffSchema, WorkspaceVersionSchema
 } from '../shared/contracts'
 import { IPC } from '../shared/ipc'
@@ -110,6 +110,10 @@ function registerIpc(context: ContextEngine): void {
   noInput(IPC.codexInterrupt, z.object({ interrupted: z.boolean() }), async () => ({ interrupted: await codex.interrupt() }))
   handle(IPC.selectionCreate, SourceSelectionSchema.omit({ id: true, paperVersionId: true, workspaceRevision: true, contentHash: true, createdAt: true, stale: true }), SourceSelectionSchema, (input) => store.createSelection(input))
   handle(IPC.selectionContext, z.object({ selectionId: z.string().uuid() }), z.array(ContextChunkSchema), ({ selectionId }) => context.build(selectionId))
+  handle(IPC.annotationsList, paperId, z.array(ReviewAnnotationSchema), ({ paperId: id }) => store.listReviewAnnotations(id))
+  handle(IPC.annotationsCreate, ReviewAnnotationSchema.omit({ id: true, createdAt: true, updatedAt: true }), ReviewAnnotationSchema, (input) => store.createReviewAnnotation(input))
+  handle(IPC.annotationsUpdate, z.object({ id: z.string().uuid(), title: z.string().trim().min(1).max(300).optional(), body: z.string().max(20_000).optional(), severity: z.enum(['info', 'warning', 'error']).optional(), status: z.enum(['open', 'in_progress', 'resolved', 'dismissed']).optional() }), ReviewAnnotationSchema, ({ id, ...input }) => store.updateReviewAnnotation(id, input))
+  handle(IPC.annotationsRemove, z.object({ id: z.string().uuid() }), z.object({ removed: z.boolean() }), async ({ id }) => ({ removed: await store.removeReviewAnnotation(id) }))
   noInput(IPC.researchSkills, z.array(MathSkillMetadataSchema), () => research.listSkills())
   handle(IPC.researchGlobalSync, paperId, GlobalPaperStateSchema, ({ paperId: id }) => research.globalState.synchronize(id))
   handle(IPC.researchGlobalGet, paperId, GlobalPaperStateSchema.optional(), ({ paperId: id }) => research.globalState.get(id))
