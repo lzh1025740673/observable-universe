@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <entry>
+    <id>http://arxiv.org/abs/2301.07041v2</id>
+    <updated>2024-05-12T00:00:00Z</updated>
+    <published>2023-01-17T00:00:00Z</published>
+    <title>A Tutorial on Mirror Descent</title>
+    <summary> A self-contained treatment of mirror descent and convex optimization. </summary>
+    <author><name>Ada Lovelace</name></author>
+    <author><name>Srinivasa Ramanujan</name></author>
+    <arxiv:primary_category term="math.OC" />
+    <category term="math.OC" />
+    <category term="cs.LG" />
+    <link href="http://arxiv.org/abs/2301.07041v2" rel="alternate" type="text/html" />
+    <link title="pdf" href="http://arxiv.org/pdf/2301.07041v2" rel="related" type="application/pdf" />
+  </entry>
+</feed>

@@ -1,0 +1,20 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amsthm,amssymb}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\title{Mirror Descent: A Small Proof Laboratory}
+\author{PaperProof Studio Example}
+\begin{document}\maketitle
+\begin{lemma}\label{lem:descent}
+Let $f$ be $L$-smooth and $x^+=x-\eta\nabla f(x)$, where $0<\eta\le 1/L$. Then
+\[f(x^+)\le f(x)-\frac\eta2\|\nabla f(x)\|^2.\]
+\end{lemma}
+\begin{proof}
+By smoothness,
+\begin{align*}
+f(x^+) &\le f(x)-\eta\|\nabla f(x)\|^2+\frac{L\eta^2}{2}\|\nabla f(x)\|^2\\
+&\le f(x)-\frac\eta2\|\nabla f(x)\|^2.
+\end{align*}
+The last inequality follows immediately.
+\end{proof}
+\end{document}

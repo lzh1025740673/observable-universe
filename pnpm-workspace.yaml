@@ -1,0 +1,6 @@
+allowBuilds:
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+strictDepBuilds: true
+verifyDepsBeforeRun: warn

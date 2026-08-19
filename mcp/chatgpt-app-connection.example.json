@@ -1,0 +1,13 @@
+{
+  "name": "PaperProof MCP Studio",
+  "transport": "streamable-http",
+  "localEndpoint": "http://127.0.0.1:43120/mcp",
+  "chatgptEndpoint": "https://<secure-mcp-tunnel-host>/mcp",
+  "authentication": "Configure the authentication issued by the Secure MCP Tunnel",
+  "requiredWriteAction": "paperproof.submit_candidate_edit",
+  "notes": [
+    "This is an operator worksheet, not a file to upload directly into ChatGPT.",
+    "Read the live endpoint and short code from PaperProof after every launch.",
+    "Never expose the local PaperProof data directory through the tunnel."
+  ]
+}
