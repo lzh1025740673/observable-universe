@@ -1,18 +1,18 @@
-## 变更内容
+## Change
 
-<!-- 说明问题、方案和取舍。 -->
+<!-- Explain the problem, solution, and relevant tradeoffs. -->
 
-## 验证
+## Verification
 
 - [ ] `pnpm typecheck`
 - [ ] `pnpm test`
-- [ ] 相关 Electron E2E 测试
-- [ ] UI 变更附截图
-- [ ] 文档已同步
-- [ ] 未提交用户数据、密钥、构建产物或大体积二进制
+- [ ] Relevant Electron end-to-end tests
+- [ ] Screenshots for UI changes
+- [ ] Documentation updated
+- [ ] No user data, credentials, build output, or large binaries committed
 
-## 安全边界
+## Security Boundaries
 
-- [ ] 候选在人工确认前不会改写 LaTeX
-- [ ] 版本与哈希过期保护仍有效
-- [ ] 若涉及 PDF，已验证高清倍率与 SyncTeX 跳转
+- [ ] Candidates cannot modify LaTeX before explicit user confirmation
+- [ ] Revision and hash stale-result protection remains effective
+- [ ] PDF changes preserve high-density rendering and SyncTeX navigation

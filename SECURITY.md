@@ -1,14 +1,14 @@
 # Security Policy
 
-## 报告安全问题
+## Reporting a Vulnerability
 
-请不要在公开 Issue 中披露可利用的漏洞、API Key、Codex 登录材料或用户论文。请通过 GitHub Security Advisory 私密报告；如果仓库尚未启用该入口，请只向维护者提供最小必要信息。
+Do not disclose exploitable vulnerabilities, API keys, Codex authentication material, or user papers in a public issue. Use a private GitHub Security Advisory. If the repository has not enabled that channel, provide the maintainer with only the minimum information needed to reproduce the issue.
 
-## 数据边界
+## Data Boundaries
 
-- 用户论文、数据库、版本快照和编译缓存默认保存在本机。
-- Codex 登录由官方 CLI 管理，页面不读取登录令牌。
-- Provider Key 由 Electron 主进程加密保存，渲染进程只看到是否已配置。
-- MCP 默认仅绑定 `127.0.0.1`；暴露到网络前必须增加可信认证和传输加密。
+- User papers, databases, revision snapshots, and compile caches remain local by default.
+- Codex authentication is managed by the official CLI; the renderer never reads its token.
+- Provider keys are encrypted by the Electron main process; the renderer sees only whether a provider is configured.
+- MCP binds to `127.0.0.1` by default. Network exposure requires trusted authentication and transport encryption.
 
-完整威胁边界见 [docs/SECURITY.md](docs/SECURITY.md)。
+See [docs/SECURITY.md](docs/SECURITY.md) for the complete threat and trust boundaries.

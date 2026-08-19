@@ -1,19 +1,19 @@
-# 为 Observable Universe 做贡献
+# Contributing to Observable Universe
 
-感谢你愿意帮助改进这个面向 LaTeX 与数学研究的本地工具。功能建议、错误报告、测试、文档、翻译和代码都很有价值；持续参与者也欢迎加入共同维护。
+Thank you for helping improve this local tool for LaTeX and mathematical research. Feature proposals, bug reports, tests, documentation, translations, and code are all valuable. Sustained contributors are also welcome to join long-term maintenance.
 
-## 提交 Issue
+## Filing an Issue
 
-请先搜索是否已有相同问题。错误报告应包含：
+Search for an existing issue before opening a new one. A bug report should include:
 
-- Observable Universe 版本与 Windows 版本；
-- TeX Live 版本；
-- 最小复现步骤、期望结果和实际结果；
-- 已脱敏的编译日志或截图。
+- the Observable Universe and Windows versions;
+- the TeX Live version;
+- minimal reproduction steps, expected behavior, and actual behavior;
+- a redacted compile log or screenshot.
 
-不要提交 API Key、Codex 登录文件、个人数据库、未公开论文或包含隐私的路径。功能建议请说明真实使用场景。
+Never submit API keys, Codex authentication files, personal databases, unpublished papers, or paths containing private information. Feature requests should describe a concrete research workflow.
 
-## 本地开发
+## Local Development
 
 ```powershell
 pnpm install
@@ -24,29 +24,29 @@ pnpm build
 pnpm test:e2e
 ```
 
-要求 Node.js 20+、pnpm 和 TeX Live。`prepare:codex` 从官方 npm 包复制当前平台的 Codex 运行文件到本地构建目录；这些二进制不会提交到 Git。
+Node.js 20+, pnpm, and TeX Live are required. `prepare:codex` copies the official npm package's platform-specific Codex runtime into the local build directory. These binaries are never committed to Git.
 
-## 不可破坏的安全边界
+## Security Invariants
 
-Pull Request 必须保持：
+Every pull request must preserve these boundaries:
 
-- AI/MCP 只能提交分析或候选，不能直接写论文；
-- 只有本地用户确认动作可以应用候选；
-- 任务和候选绑定工作区版本及哈希，过期内容不能应用；
-- Provider Key 与 Codex 登录令牌不能暴露给渲染进程、日志或仓库；
-- PDF 点击/框选定位必须继续使用匹配的 SyncTeX 数据；
-- 版本恢复必须先预览，并产生可追踪的新修订。
+- AI and MCP may submit analysis or candidates, but cannot write the paper directly.
+- Only an explicit action by the local user can apply a candidate.
+- Tasks and candidates remain bound to workspace revisions and hashes; stale content cannot be applied.
+- Provider keys and Codex authentication tokens must not reach the renderer, logs, or repository.
+- PDF click/selection navigation must continue to use matching SyncTeX data.
+- Recovery must show a preview and create a traceable new revision.
 
-## Pull Request 检查表
+## Pull Request Checklist
 
-- 变更范围清晰并说明原因；
-- 新行为有单元测试或 Electron E2E 测试；
-- `pnpm typecheck` 与 `pnpm test` 通过；
-- 涉及 PDF 时验证高清倍率和 SyncTeX 点击/选择跳转；
-- 涉及候选时验证“确认前源文件不变”；
-- UI 变更附截图，文档同步更新；
-- 未加入构建产物、用户数据、密钥或大体积二进制。
+- The change has a clear scope and rationale.
+- New behavior has unit tests or Electron end-to-end coverage.
+- `pnpm typecheck` and `pnpm test` pass.
+- PDF changes verify high-density rendering and SyncTeX click/selection navigation.
+- Candidate changes verify that the source remains unchanged before confirmation.
+- UI changes include screenshots and corresponding documentation updates.
+- No build output, user data, credentials, or large binaries are committed.
 
-## 维护协作
+## Co-maintenance
 
-欢迎持续参与 Issue 分类、发布验证、Windows/TeX Live 兼容、数学工作流设计或文档维护。可以在功能 Issue 中说明希望负责的方向；维护权限会基于持续、可靠且尊重社区的贡献逐步授予。
+Sustained help with issue triage, release verification, Windows/TeX Live compatibility, mathematical workflows, or documentation is welcome. State the area you would like to own in a feature issue. Maintainer access is granted gradually based on reliable, respectful, continuing contributions.

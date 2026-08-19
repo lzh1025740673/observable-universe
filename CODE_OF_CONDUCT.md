@@ -1,5 +1,5 @@
 # Community Code of Conduct
 
-Observable Universe 社区欢迎不同经验、背景和观点的参与者。请保持尊重、具体和建设性：讨论代码与行为，不攻击个人；对新贡献者耐心解释；未经允许不公开他人的论文、账号信息或隐私数据。
+The Observable Universe community welcomes participants of different experience levels, backgrounds, and viewpoints. Be respectful, specific, and constructive. Discuss code and behavior rather than attacking people, explain patiently to new contributors, and never disclose another person's paper, account information, or private data without permission.
 
-骚扰、歧视、威胁、恶意泄露隐私和持续破坏性行为不可接受。维护者可以隐藏内容、关闭讨论或限制参与。严重问题请通过仓库的私密安全报告或维护者公布的私密联系方式反馈。
+Harassment, discrimination, threats, malicious privacy violations, and persistent disruptive behavior are unacceptable. Maintainers may hide content, close discussions, or restrict participation. Report serious concerns through the repository's private security channel or another private contact published by the maintainers.

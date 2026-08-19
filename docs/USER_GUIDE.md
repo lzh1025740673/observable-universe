@@ -1,10 +1,10 @@
-# Observable Universe 图文使用指南
+# Observable Universe Illustrated User Guide
 
-本指南面向第一次使用的 Windows 用户。所有论文、候选修改、版本记录和密钥配置都保存在本机；AI 不会在你确认前修改 LaTeX 源码。
+This guide is for first-time Windows users. Papers, candidate edits, revision history, and provider configuration remain on the local computer. AI cannot modify LaTeX source before explicit confirmation.
 
-## 1. 安装准备
+## 1. Prerequisites and Installation
 
-1. 安装 TeX Live，并确保 Windows 终端能运行：
+1. Install TeX Live and confirm that Windows Terminal can run:
 
    ```powershell
    latexmk -version
@@ -12,107 +12,107 @@
    synctex help
    ```
 
-2. 从 GitHub Releases 下载 ZIP，核对发布页的 SHA-256。
-3. 解压整个目录。不要只复制 EXE，因为 Codex 和 Electron 依赖位于旁边的资源目录。
-4. 双击 `Observable Universe.exe`。若 Windows 首次显示安全提醒，请确认文件来自本项目的 GitHub Release 后再决定是否运行。
+2. Download the ZIP from GitHub Releases and verify the SHA-256 shown on the release page.
+3. Extract the entire directory. Do not copy only the EXE; Codex and Electron resources are stored beside it.
+4. Double-click `Observable Universe.exe`. If Windows displays a security warning on first run, verify that the file came from this project's GitHub Release before deciding whether to run it.
 
-## 2. 认识工作台
+## 2. Workspace Overview
 
-![完整工作台](images/workspace-overview.png)
+![Complete workspace](images/workspace-overview.png)
 
-从左到右是：
+From left to right:
 
-1. **论文资料库**：论文、文件树和章节结构。
-2. **LaTeX 编辑器**：Monaco 编辑、搜索、保存、文字缩放。
-3. **PDF 预览**：Poppler/Cairo 高清页面、PDF 文字层、SyncTeX 反向定位。
-4. **AI 助手**：原始选区、候选、处理要求和人工确认。
+1. **Paper library:** Papers, file tree, and section outline.
+2. **LaTeX editor:** Monaco editing, search, save, and text zoom.
+3. **PDF preview:** High-resolution Poppler/Cairo pages, PDF text layer, and SyncTeX reverse navigation.
+4. **AI assistant:** Original selection, candidate, task request, and user confirmation.
 
-顶部“🔒 布局”表示分隔条已锁定。需要调整宽度或 AI 上下比例时先解锁，拖动完成后再次锁定。双击 AI 上下分隔条可恢复默认比例。“▦ 窗口”可隐藏任意窗口或一键只保留代码和 PDF。
+The lock icon in the top bar means panel dividers are locked. Unlock the layout before changing pane widths or the AI split ratio, then lock it again. Double-click the AI divider to restore its default ratio. The window menu can hide any pane or switch directly to a code-and-PDF-only layout.
 
-## 3. 导入和删除论文
+## 3. Importing and Deleting Papers
 
-点击顶部“导入论文”，可选择单个 `.tex`、项目文件夹、LaTeX 项目 `.zip` 或仅 PDF 文档。导入文件夹或 ZIP 后，程序会识别主 `.tex`。
+Select **Import paper** in the top bar. You can import a `.tex` file, project directory, LaTeX project `.zip`, or PDF-only document. Observable Universe detects the main `.tex` file when a directory or archive is imported.
 
-删除论文时使用资料库中的“删除”或右键菜单；确认后会永久删除本机工作副本、版本、任务和候选，因此请先保留原始论文备份。
+Use **Delete** or the paper-library context menu to remove an imported paper. Confirmation permanently removes the local working copy, revisions, tasks, and candidates, so preserve the original project elsewhere first.
 
-## 4. 编译与高清 PDF
+## 4. Compilation and High-Resolution PDF
 
-点击顶部“编译 PDF”，或在编辑器按 `Ctrl+Enter`。完成后：
+Select **Compile PDF** in the top bar or press `Ctrl+Enter` in the editor. After the build:
 
-- 点击“适合窗口”，自动匹配当前 PDF 面板宽度；
-- 使用 `− / ＋` 调整 PDF 阅读比例；
-- 使用编辑器的 `A− / A＋` 独立调整 LaTeX 字号；
-- 只在重新编译或点击“刷新”时重新加载 PDF。
+- select **Fit to window** to match the current PDF-pane width;
+- use `− / +` to change the PDF reading scale;
+- use the editor's `A− / A+` controls to change LaTeX text size independently;
+- the PDF reloads only after recompilation or an explicit refresh.
 
-高清页按 2.5–3 倍物理像素渲染。长文档只保留可见页和邻近页，滚回旧页面时从本地缓存恢复。
+Pages are rendered at 2.5–3 times the physical pixel density. Long documents keep only visible and neighboring pages active; revisiting an older page restores it from the local cache.
 
-## 5. 从 PDF 跳转到 LaTeX
+## 5. Navigating from PDF to LaTeX
 
-1. 用 Observable Universe 编译项目，确保生成 `.synctex.gz`。
-2. 在 PDF 页面中单击一行文字，编辑器会跳到附近源码。
-3. 若希望更精确，拖选 PDF 中的文字后松开鼠标；状态提示会显示目标 `.tex` 和行号。
+1. Compile the project with Observable Universe so that a `.synctex.gz` file is generated.
+2. Click a line of text in the PDF to move the editor near the corresponding source.
+3. For greater precision, drag-select PDF text and release the mouse. The status message shows the target `.tex` file and line.
 
-如果没有跳转，请确认论文不是“仅 PDF”、重新编译而不是使用不匹配的旧 PDF，并检查 TeX Live 的 `synctex` 是否可用。
+If navigation fails, confirm that the paper is not a PDF-only import, recompile instead of using a stale external PDF, and verify that TeX Live's `synctex` command is available.
 
-## 6. 登录 Codex
+## 6. Signing In to Codex
 
-1. 点击右上角设置图标。
-2. 找到“Codex · 使用 ChatGPT 登录”。
-3. 点击“使用 ChatGPT 登录 Codex”。
-4. 在系统浏览器完成官方登录，回到软件后刷新状态。
+1. Open Settings from the top-right corner.
+2. Find **Codex · Sign in with ChatGPT**.
+3. Select **Sign in to Codex with ChatGPT**.
+4. Complete the official sign-in flow in the system browser, then return to the application and refresh the status.
 
-登录令牌由官方 Codex CLI 管理，Observable Universe 的渲染页面不会读取令牌。第三方 Provider 的 API Key 是另一套可选配置；Key 输入框只填写服务商生成的密钥，不填写 `POST https://...`。
+The official Codex CLI manages the authentication token; the Observable Universe renderer never reads it. Third-party provider API keys are a separate optional configuration. Enter only the provider-generated key in the key field, never `POST https://...`.
 
-## 7. 让 Codex 分析或修改
+## 7. Asking Codex to Analyze or Edit
 
-1. 在 LaTeX 编辑器框选目标段落。选区进入 AI 助手，此时不会调用模型。
-2. 选择处理类型，例如证明检查、改写 LaTeX 或修补证明缺口。
-3. 选择 Codex 模型和思考程度。普通改写可用中等思考，复杂证明检查再提高。
-4. 输入具体要求，例如“保留标签和符号，只补充这一步不等式的理由”。
-5. 点击“交给 Codex”。
-6. 分析结果只供阅读；修改结果进入“候选”。检查后选择“拒绝”或“确认替换”。
+1. Select the target paragraph in the LaTeX editor. The selection appears in the AI assistant, but no model is called yet.
+2. Choose a task type such as proof review, LaTeX rewriting, or filling a proof gap.
+3. Choose the Codex model and reasoning level. Medium reasoning is suitable for ordinary rewriting; increase it for difficult proof review.
+4. Enter a concrete request, for example: “Preserve labels and notation; add only the missing justification for this inequality.”
+5. Select **Send to Codex**.
+6. Analysis results are read-only. Edit results appear as candidates. Review the candidate and choose **Reject** or **Confirm replacement**.
 
-![候选修改审阅](images/candidate-review.png)
+![Reviewing a candidate edit](images/candidate-review.png)
 
-候选出现时源文件仍保持不变。你可以先在候选编辑框微调，再确认。若等待期间源码已经改变，旧候选会被标记为过期，必须基于新版本重新创建任务。
+The source remains unchanged when a candidate appears. You may edit the candidate before confirmation. If the source changes while the task is running, the old candidate becomes stale and a new task must be created from the new revision.
 
-## 8. 第三方模型与 ChatGPT MCP
+## 8. Third-party Models and ChatGPT MCP
 
-展开“高级选项与人工协作”后，可以配置第三方接口、生成不会自动发送的完整增量提示词、粘贴外部模型结果，以及创建 `paperproof.*` MCP 任务。
+Expand **Advanced options and manual collaboration** to configure a third-party provider, generate a complete incremental prompt without sending it automatically, paste a result from an external model, or create a `paperproof.*` MCP task.
 
-推荐优先使用已登录 Codex。ChatGPT MCP 属于高级可选路径，远程 ChatGPT 无法直接访问 `127.0.0.1`，配置前请阅读 [ChatGPT MCP 连接说明](CHATGPT_MCP_SETUP.md)。
+Signed-in Codex is the recommended path. ChatGPT MCP is an optional advanced workflow. Remote ChatGPT cannot access `127.0.0.1` directly; read [ChatGPT MCP setup](CHATGPT_MCP_SETUP.md) before configuring it.
 
-## 9. 版本历史与恢复
+## 9. Revision History and Recovery
 
-每次源码变化都会保存版本，最多保留最近 20 个。展开“版本历史”，选择旧版本并点击“预览”：
+Every effective source change saves a revision; the latest 20 are retained. Expand **Revision history**, choose an older revision, and select **Preview**:
 
-![版本恢复差异](images/version-restore-preview.png)
+![Revision recovery diff](images/version-restore-preview.png)
 
-- 绿色表示恢复后新增；
-- 红色表示恢复后删除；
-- 黄色表示将被历史内容替换；
-- 可以只恢复当前 `.tex`，或恢复完整工作区。
+- Green indicates content added by recovery.
+- Red indicates content removed by recovery.
+- Yellow indicates content replaced by the historical version.
+- Recover either the current `.tex` file or the complete workspace.
 
-恢复不会把版本号倒退。程序会先保留当前状态，再创建更高的新修订，因此恢复操作仍可追踪。
+Recovery never moves the revision number backward. The application preserves the current state first and then creates a higher revision, keeping the operation traceable.
 
-## 10. 常见问题
+## 10. Troubleshooting
 
-### 点击编译一直不结束
+### Compilation Never Finishes
 
-查看编译日志。常见原因是缺包、等待交互输入、主文件识别错误或 TeX Live 不在 `PATH`。可以取消编译；Windows 版会终止整个 LaTeX 子进程树。
+Inspect the compile log. Common causes include a missing package, a compiler waiting for interactive input, incorrect main-file detection, or TeX Live not being on `PATH`. Cancel the build if needed; the Windows application terminates the complete LaTeX child-process tree.
 
-### PDF 模糊
+### PDF Looks Blurry
 
-确认状态栏显示 `Poppler/Cairo 高清`，点击“适合窗口”，并检查 `pdftocairo` 是否可用。兼容画布是工具缺失时的回退路径，清晰度可能较低。
+Confirm that the status bar shows the high-resolution Poppler/Cairo renderer, select **Fit to window**, and verify that `pdftocairo` is available. The compatibility canvas is a fallback for missing tools and may be less sharp.
 
-### Codex 按钮不可用
+### Codex Button Is Disabled
 
-进入设置检查 Codex 是否“已登录”且本地服务是否运行。退出后重新登录，或重启应用再刷新状态。
+Open Settings and verify that Codex is signed in and the local service is running. Sign out and in again, or restart the application and refresh the status.
 
-### API 连接错误
+### API Connection Error
 
-核对 Provider、模型名、Base URL 与 Key 是否属于同一服务。任何曾粘贴到聊天、截图或公开 Issue 的 Key 都应立即在服务商后台撤销并重建。
+Verify that provider, model name, base URL, and key belong to the same service. Revoke and replace any key that has ever appeared in a chat, screenshot, or public issue.
 
-### 如何反馈
+### Reporting a Problem
 
-在 GitHub Issue 中提供应用版本、Windows 版本、复现步骤、期望结果、实际结果和已脱敏日志。不要上传未公开论文、API Key、Codex 登录文件或个人数据库。
+Include the application version, Windows version, reproduction steps, expected behavior, actual behavior, and redacted logs in a GitHub Issue. Never upload an unpublished paper, API key, Codex authentication file, or personal database.

@@ -1,29 +1,29 @@
-name: 功能建议
-description: 提议真实研究工作流中的改进
+name: Feature request
+description: Propose an improvement for a real research workflow
 title: "[Feature] "
 labels: ["enhancement", "needs-triage"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: 使用场景与问题
-      description: 目前在哪一步遇到阻碍？
+      label: Workflow and problem
+      description: At which step does the current workflow become difficult or fail?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: 建议方案
+      label: Proposed solution
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: 已尝试的替代方法
+      label: Alternatives tried
   - type: checkboxes
     id: contribute
     attributes:
-      label: 参与方式
+      label: How I can help
       options:
-        - label: 我愿意帮助测试
-        - label: 我愿意提交实现或文档
+        - label: I can help test this feature.
+        - label: I can contribute implementation or documentation.

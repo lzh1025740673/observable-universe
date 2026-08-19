@@ -1,47 +1,47 @@
-name: Bug 报告
-description: 报告可以复现的错误
+name: Bug report
+description: Report a reproducible problem
 title: "[Bug] "
 labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
-      value: 请勿上传 API Key、登录文件、未公开论文或未脱敏数据库。
+      value: Never upload API keys, authentication files, unpublished papers, or unredacted databases.
   - type: input
     id: version
     attributes:
-      label: Observable Universe 版本
+      label: Observable Universe version
       placeholder: v0.1.0
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: Windows 与 TeX Live 版本
+      label: Windows and TeX Live versions
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤
-      description: 请提供最小、连续的操作步骤。
+      label: Reproduction steps
+      description: Provide the smallest continuous sequence of actions that reproduces the problem.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 期望结果
+      label: Expected behavior
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: 实际结果与已脱敏日志
+      label: Actual behavior and redacted logs
     validations:
       required: true
   - type: checkboxes
     id: privacy
     attributes:
-      label: 隐私确认
+      label: Privacy confirmation
       options:
-        - label: 我已移除密钥、登录信息、私人论文和个人路径。
+        - label: I removed credentials, authentication data, private papers, and personal paths.
           required: true

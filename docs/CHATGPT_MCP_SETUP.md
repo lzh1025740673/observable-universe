@@ -1,36 +1,36 @@
-# ChatGPT MCP 连接说明（可选高级功能）
+# ChatGPT MCP Setup (Optional Advanced Workflow)
 
-Observable Universe 最简单的 AI 路径是使用内置官方 `@openai/codex` CLI，并通过 ChatGPT 账号登录。ChatGPT MCP 是另一条可选路径，适合账号或工作区已经支持自定义 MCP/App 的用户。
+The simplest AI workflow in Observable Universe uses the bundled official `@openai/codex` CLI with ChatGPT account sign-in. ChatGPT MCP is a separate optional workflow for accounts or workspaces that support custom MCP apps.
 
-ChatGPT 的计划、管理员策略和 MCP 写入能力可能调整，请以当前 ChatGPT 设置页面和 OpenAI 官方文档为准。若账号只能调用只读工具，仍可读取任务，但不能调用 `paperproof.submit_candidate_edit` 把候选写回工作台。
+ChatGPT plans, administrator policies, and MCP write capabilities may change. Refer to the current ChatGPT settings and official OpenAI documentation. If an account can call only read-only tools, it may read a task but cannot call `paperproof.submit_candidate_edit` to return a candidate to the workspace.
 
-## 为什么不能直接填 localhost
+## Why `localhost` Is Not Enough
 
-Observable Universe 的 MCP 服务仅绑定 `127.0.0.1`，这是安全边界。远程 ChatGPT 服务器不能直接访问你的 localhost。若使用 ChatGPT MCP，需要自行选择可信的安全隧道，把当前 MCP 端点映射为经过认证的 HTTPS 地址。
+Observable Universe binds its MCP service to `127.0.0.1` as a security boundary. A remote ChatGPT server cannot access your local loopback address. To use ChatGPT MCP, publish the current MCP endpoint through a trusted secure tunnel with authenticated HTTPS access.
 
-## 配置流程
+## Setup
 
-1. 启动 Observable Universe，在“设置 → MCP 连接”确认本地服务运行。
-2. 记录本地端点和本次启动的六位短码。
-3. 使用可信安全隧道发布该端点，并启用访问认证。
-4. 在 ChatGPT 当前支持的 App/MCP 管理页面添加 HTTPS endpoint 并扫描工具。
-5. 确认能看到 `paperproof.get_pending_task`、`paperproof.get_current_workspace_state` 和提交工具。
-6. 在 Observable Universe 框选 LaTeX、创建任务并复制固定触发语。
-7. 在已启用该 App 的 ChatGPT 对话中发送触发语。
-8. 候选出现后回到本地工作台检查，并由你点击“确认替换”。
+1. Start Observable Universe and confirm under **Settings → MCP connection** that the local service is running.
+2. Record the local endpoint and the six-digit code generated for this application session.
+3. Publish the endpoint through a trusted secure tunnel and enable access authentication.
+4. Add the HTTPS endpoint in the currently supported ChatGPT app/MCP settings and scan for tools.
+5. Confirm that `paperproof.get_pending_task`, `paperproof.get_current_workspace_state`, and the submission tool are visible.
+6. Select LaTeX in Observable Universe, create a task, and copy the fixed trigger prompt.
+7. Send the trigger prompt in a ChatGPT conversation with the app enabled.
+8. When the candidate appears, return to the local workspace, inspect it, and select **Confirm replacement** yourself.
 
-## 安全校验
+## Security Checks
 
-- 每次调用同时校验任务 ID、短码和版本。
-- 短码在应用重启后轮换。
-- 任务绑定工作区版本、文件哈希和选区哈希。
-- MCP 提交候选不会写源文件，也不会启动编译。
-- 工作区变化时返回 `STALE_WORKSPACE_REVISION`，防止旧结果覆盖新论文。
+- Every call validates the task ID, session code, and revision.
+- The session code rotates whenever the application restarts.
+- A task is bound to workspace revision, file hash, and selection hash.
+- MCP candidate submission does not write source files or start compilation.
+- Workspace changes return `STALE_WORKSPACE_REVISION`, preventing old results from overwriting a newer paper.
 
-## 常见问题
+## Troubleshooting
 
-找不到工具时，确认本地服务和隧道均在线，并在 ChatGPT 中重新扫描。组织账号还可能需要管理员允许自定义 App。
+If tools are missing, verify that the local service and tunnel are both online, then rescan from ChatGPT. Organization accounts may also require an administrator to allow custom apps.
 
-候选出现但 PDF 没变是预期行为：先检查候选，再点击“确认替换”；关闭自动编译时还需手动编译。
+It is expected that the PDF remains unchanged when a candidate first appears. Review the candidate and select **Confirm replacement**; if automatic compilation is disabled, compile manually afterward.
 
-可以在“设置 → AI Provider”单独配置 API Provider，但这与 MCP 和 Codex 登录无关。Key 输入框只填写密钥，不填写网址或 `POST`。优先使用 Codex 登录时，不需要在应用内填写 OpenAI API Key。
+API providers can be configured separately under **Settings → AI Provider**, but provider configuration is unrelated to MCP and Codex sign-in. Enter only the key in the key field, not a URL or the word `POST`. No OpenAI API key is required when using Codex account sign-in.
